@@ -15,39 +15,42 @@ def get_grade(avg):
 
 folder = os.path.dirname(os.path.abspath(__file__))
 filepath = os.path.join(folder, "students.csv")
+output_path = os.path.join(folder, "results.csv")
 
 all_students = []
 
-with open(filepath, "r") as file:
-    reader = csv.DictReader(file)
-    for student in reader:
-        python = int(student["python"])
-        sql = int(student["sql"])
-        math = int(student["math"])
-        average = round((python + sql + math) / 3, 2)
-        grade = get_grade(average)
-        print(student["name"], "Average:", average, "Grade:", grade)
-        all_students.append({
-            "name": student["name"],
-            "average": average,
-            "grade": grade,
-            "attendence": int(student["attendence"])
-        })
 
-topper = max(all_students, key=lambda s: s["average"])
-weakest = min(all_students, key=lambda s: s["average"])
+def load_students(path=filepath):
+    """Reads the CSV. A row with a missing or wrong number is skipped and reported."""
+    students = []
+    with open(path, "r", encoding="utf-8-sig", newline="") as file:
+        for line, student in enumerate(csv.DictReader(file), 2):
+            try:
+                marks = [int(student[subject]) for subject in ("python", "sql", "math")]
+                attendance = int(student["attendance"])
+            except (KeyError, TypeError, ValueError):
+                print(f"Line {line} skipped: a mark or attendance is missing or not a number")
+                continue
+            average = round(sum(marks) / 3, 2)
+            students.append({
+                "name": student["name"],
+                "average": average,
+                "grade": get_grade(average),
+                "attendance": attendance
+            })
+    return students
 
-print("\n--- Result ---")
-print("Topper:", topper["name"], "Average:", topper["average"])
-print("Weakest:", weakest["name"], "Average:", weakest["average"])
 
-output_path = os.path.join(folder, "results.csv")
-with open(output_path, "w", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=["name", "average", "grade", "attendence"])
-    writer.writeheader()
-    writer.writerows(all_students)
+def names_with(average):
+    """Names of everyone with this average (two students can tie)."""
+    return ", ".join(s["name"] for s in all_students if s["average"] == average)
 
-print("Results saved to results.csv")
+
+def save_results(path=output_path):
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["name", "average", "grade", "attendance"])
+        writer.writeheader()
+        writer.writerows(all_students)
 
 
 def show_all():
@@ -69,36 +72,58 @@ def top_three():
     for i, s in enumerate(top, 1):
         print(i, s["name"], "Average:", s["average"], "Grade:", s["grade"])
 
-def low_attendence():
-    print("\nStudents with attendence below 75%:")
+def low_attendance():
+    print("\nStudents with attendance below 75%:")
     found = False
     for s in all_students:
-        if s["attendence"] < 75:
-            print(s["name"], "Attendence:", s["attendence"])
+        if s["attendance"] < 75:
+            print(s["name"], "Attendance:", s["attendance"])
             found = True
     if not found:
-        print("All students have good attendence!")
+        print("All students have good attendance!")
 
 
-while True:
-    print("\n--- MENU ---")
-    print("1. View all students")
-    print("2. Search by name")
-    print("3. Top 3 students")
-    print("4. Low attendence students")
-    print("5. Exit")
-    choice = input("Enter choice: ")
+def main():
+    all_students.extend(load_students())
+    if not all_students:
+        print("No students found in students.csv")
+        return
 
-    if choice == "1":
-        show_all()
-    elif choice == "2":
-        search_student()
-    elif choice == "3":
-        top_three()
-    elif choice == "4":
-        low_attendence()
-    elif choice == "5":
-        print("Bye!")
-        break
-    else:
-        print("Invalid choice")
+    show_all()
+    averages = [s["average"] for s in all_students]
+    print("\n--- Result ---")
+    print("Topper:", names_with(max(averages)), "Average:", max(averages))
+    print("Weakest:", names_with(min(averages)), "Average:", min(averages))
+
+    save_results()
+    print("Results saved to results.csv")
+
+    while True:
+        print("\n--- MENU ---")
+        print("1. View all students")
+        print("2. Search by name")
+        print("3. Top 3 students")
+        print("4. Low attendance students")
+        print("5. Exit")
+        choice = input("Enter choice: ")
+
+        if choice == "1":
+            show_all()
+        elif choice == "2":
+            search_student()
+        elif choice == "3":
+            top_three()
+        elif choice == "4":
+            low_attendance()
+        elif choice == "5":
+            print("Bye!")
+            break
+        else:
+            print("Invalid choice")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        print("\nBye!")
